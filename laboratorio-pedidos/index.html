@@ -237,6 +237,13 @@
       <div class="dialog-fields">
         <label><span data-i18n="displayName">Nom</span><input name="displayName" required maxlength="100" autocomplete="name"></label>
         <label><span data-i18n="email">Adresse e-mail</span><input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+        <label class="field-wide">
+          <span data-i18n="accountRole">Rôle du compte</span>
+          <select name="role">
+            <option value="staff" data-i18n="staffRole">Équipe</option>
+            <option value="manager" data-i18n="managerRole">Responsable des commandes</option>
+          </select>
+        </label>
         <label class="field-wide"><span data-i18n="newPassword">Mot de passe temporaire (12 caractères minimum)</span><input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
       </div>
       <div id="usersList" class="users-list" aria-live="polite"></div>

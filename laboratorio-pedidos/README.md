@@ -88,6 +88,7 @@ Guarda y cifra la copia fuera del VPS, limita su acceso y define una retención.
 ## Límites de esta primera versión
 
 - Los pedidos y las fotos se comparten entre cuentas y dispositivos conectados.
+- El administrador gestiona las cuentas y las copias; el rol de responsable puede marcar y reabrir pedidos o compras sin administrar usuarios ni restaurar datos.
 - Los avisos en tiempo real funcionan mientras la app está abierta. No se ha configurado Web Push y no hay notificaciones cuando está cerrada.
 - No se importan automáticamente registros de la versión antigua guardados en `localStorage`.
 - El despliegue real todavía no está publicado ni verificado contra PostgreSQL/Docker en esta máquina. No introduzcas datos identificables hasta que el servicio esté desplegado, se haya probado y se hayan confirmado las condiciones de privacidad y las copias.

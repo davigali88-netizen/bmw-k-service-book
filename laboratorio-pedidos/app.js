@@ -32,7 +32,8 @@ const translations = {
     displayName: 'Nom', newPassword: 'Mot de passe temporaire (12 caractères minimum)',
     createUser: 'Créer un compte', userAccessHelp: 'Transmettez les identifiants à chaque personne de façon privée.',
     loadingUsers: 'Chargement des comptes…', usersLoadError: 'Impossible de charger les comptes.',
-    noUsers: 'Aucun autre compte.', staffRole: 'Équipe',
+    noUsers: 'Aucun autre compte.', accountRole: 'Rôle du compte',
+    staffRole: 'Équipe', managerRole: 'Responsable des commandes',
     userCreated: 'Compte créé.', userCreateError: 'Impossible de créer ce compte.',
     deactivateUser: 'Désactiver', reactivateUser: 'Réactiver',
     confirmDeactivateUser: 'Désactiver ce compte ? Ses sessions ouvertes seront fermées.',
@@ -120,7 +121,8 @@ const translations = {
     displayName: 'Nombre', newPassword: 'Contraseña temporal (mínimo 12 caracteres)',
     createUser: 'Crear cuenta', userAccessHelp: 'Comparte las credenciales con cada persona de forma privada.',
     loadingUsers: 'Cargando cuentas…', usersLoadError: 'No se pudieron cargar las cuentas.',
-    noUsers: 'Todavía no hay otras cuentas.', staffRole: 'Equipo',
+    noUsers: 'Todavía no hay otras cuentas.', accountRole: 'Rol de la cuenta',
+    staffRole: 'Equipo', managerRole: 'Responsable de pedidos',
     userCreated: 'Cuenta creada.', userCreateError: 'No se pudo crear esta cuenta.',
     deactivateUser: 'Desactivar', reactivateUser: 'Reactivar',
     confirmDeactivateUser: '¿Desactivar esta cuenta? Se cerrarán sus sesiones activas.',
@@ -208,7 +210,8 @@ const translations = {
     displayName: 'Name', newPassword: 'Temporary password (at least 12 characters)',
     createUser: 'Create account', userAccessHelp: 'Share each person’s credentials privately.',
     loadingUsers: 'Loading accounts…', usersLoadError: 'Could not load accounts.',
-    noUsers: 'There are no other accounts yet.', staffRole: 'Team',
+    noUsers: 'There are no other accounts yet.', accountRole: 'Account role',
+    staffRole: 'Team', managerRole: 'Order manager',
     userCreated: 'Account created.', userCreateError: 'Could not create this account.',
     deactivateUser: 'Deactivate', reactivateUser: 'Reactivate',
     confirmDeactivateUser: 'Deactivate this account? Its active sessions will be signed out.',
@@ -695,7 +698,7 @@ function renderOrderCard(order) {
   const side = document.createElement('div');
   side.className = 'order-side';
   if (order.completed) {
-    if (currentUser?.role === 'admin') {
+    if (currentUser?.role === 'admin' || currentUser?.role === 'manager') {
       const dateLabel = document.createElement('label');
       dateLabel.className = 'order-date-field';
       dateLabel.append(document.createTextNode(t(isMaterial ? 'purchasedAt' : 'completedAt')));
@@ -739,9 +742,10 @@ function renderOrderCard(order) {
   remove.dataset.deleteOrder = order.id;
   remove.textContent = t('delete');
   actions.append(edit);
-  if (currentUser?.role === 'admin') {
-    actions.append(toggle, remove);
+  if (currentUser?.role === 'admin' || currentUser?.role === 'manager') {
+    actions.append(toggle);
   }
+  if (currentUser?.role === 'admin') actions.append(remove);
   side.append(actions);
 
   card.append(main, side);
@@ -929,9 +933,10 @@ function renderUsers(users) {
     email.textContent = user.email;
     identity.append(name, email);
     const role = document.createElement('small');
-    role.textContent = t(user.role === 'admin' ? 'manageUsers' : 'staffRole');
+    role.textContent = t(user.role === 'admin' ? 'manageUsers' :
+      user.role === 'manager' ? 'managerRole' : 'staffRole');
     row.append(identity, role);
-    if (user.role === 'staff') {
+    if (user.role !== 'admin') {
       const toggle = document.createElement('button');
       toggle.className = 'quiet-button';
       toggle.type = 'button';
@@ -1244,6 +1249,7 @@ $('#userForm').addEventListener('submit', async event => {
       body: JSON.stringify({
         displayName: form.elements.displayName.value,
         email: form.elements.email.value,
+        role: form.elements.role.value,
         password: form.elements.password.value
       })
     });

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'adent-lab-orders-v10';
+const CACHE_NAME = 'adent-lab-orders-v11';
 const ASSETS = [
   './',
   './index.html',

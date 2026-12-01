@@ -366,10 +366,10 @@ app.MapPut("/api/orders/{id:guid}", async (
     {
         return Results.Conflict(new { error = "order_changed_by_another_user" });
     }
-    if (user.Role != "admin" &&
+    if (user.Role != "admin" && user.Role != "manager" &&
         (order.Completed != wasCompleted || order.CompletedAt != previousCompletedAt))
     {
-        return Results.Forbid();
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
     }
 
     var saved = await UpdateOrderAsync(connection, transaction, order, photo, user.Id, cancellationToken);
@@ -398,7 +398,7 @@ app.MapDelete("/api/orders/{id:guid}", async (
     }
     if (user.Role != "admin")
     {
-        return Results.Forbid();
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
     }
 
     await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -422,7 +422,7 @@ app.MapGet("/api/users", async (HttpContext context, NpgsqlDataSource database, 
     }
     if (user.Role != "admin")
     {
-        return Results.Forbid();
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
     }
 
     await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -459,28 +459,31 @@ app.MapPost("/api/users", async (
     }
     if (administrator.Role != "admin")
     {
-        return Results.Forbid();
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
     }
 
     var email = NormalizeEmail(request.Email);
     var displayName = request.DisplayName?.Trim();
+    var role = request.Role ?? "staff";
     if (email is null || string.IsNullOrWhiteSpace(displayName) ||
         displayName.Length > 100 || request.Password is null ||
-        request.Password.Length < 12 || request.Password.Length > 128)
+        request.Password.Length < 12 || request.Password.Length > 128 ||
+        (role != "staff" && role != "manager"))
     {
         return Results.BadRequest(new { error = "invalid_user" });
     }
 
-    var newUser = new AppUser(Guid.NewGuid(), email, displayName, "staff", true, "");
+    var newUser = new AppUser(Guid.NewGuid(), email, displayName, role, true, "");
     var passwordHash = hasher.HashPassword(newUser, request.Password);
     await using var connection = await database.OpenConnectionAsync(cancellationToken);
     await using var command = new NpgsqlCommand(
-        "INSERT INTO users (id, email, display_name, password_hash, role, active) VALUES (@id, @email, @display_name, @password_hash, 'staff', TRUE)",
+        "INSERT INTO users (id, email, display_name, password_hash, role, active) VALUES (@id, @email, @display_name, @password_hash, @role, TRUE)",
         connection);
     command.Parameters.AddWithValue("id", NpgsqlDbType.Uuid, newUser.Id);
     command.Parameters.AddWithValue("email", email);
     command.Parameters.AddWithValue("display_name", displayName);
     command.Parameters.AddWithValue("password_hash", passwordHash);
+    command.Parameters.AddWithValue("role", role);
     try
     {
         await command.ExecuteNonQueryAsync(cancellationToken);
@@ -514,13 +517,13 @@ app.MapPut("/api/users/{id:guid}/active", async (
     }
     if (administrator.Role != "admin")
     {
-        return Results.Forbid();
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
     }
 
     await using var connection = await database.OpenConnectionAsync(cancellationToken);
     await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
     await using (var update = new NpgsqlCommand(
-        "UPDATE users SET active = @active WHERE id = @user_id AND role = 'staff'",
+        "UPDATE users SET active = @active WHERE id = @user_id AND role IN ('staff', 'manager')",
         connection,
         transaction))
     {
@@ -570,7 +573,7 @@ app.MapPost("/api/orders/restore", async (
     }
     if (user.Role != "admin")
     {
-        return Results.Forbid();
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
     }
     if (request.Version != 1 || request.Orders is null || request.Orders.Count > 500)
     {
@@ -655,7 +658,7 @@ static async Task InitializeDatabaseAsync(
             email text NOT NULL UNIQUE,
             display_name text NOT NULL,
             password_hash text NOT NULL,
-            role text NOT NULL CHECK (role IN ('admin', 'staff')),
+            role text NOT NULL CHECK (role IN ('admin', 'staff', 'manager')),
             active boolean NOT NULL DEFAULT TRUE,
             created_at timestamptz NOT NULL DEFAULT now()
         );
@@ -684,6 +687,16 @@ static async Task InitializeDatabaseAsync(
 
     await using var connection = await database.OpenConnectionAsync();
     await using (var command = new NpgsqlCommand(schema, connection))
+    {
+        await command.ExecuteNonQueryAsync();
+    }
+
+    await using (var command = new NpgsqlCommand(
+        """
+        ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+        ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'staff', 'manager'));
+        """,
+        connection))
     {
         await command.ExecuteNonQueryAsync();
     }
@@ -1012,7 +1025,7 @@ static void AddOrderParameters(
 
 public sealed record LoginRequest(string? Email, string? Password);
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
-public sealed record CreateUserRequest(string? Email, string? DisplayName, string? Password);
+public sealed record CreateUserRequest(string? Email, string? DisplayName, string? Password, string? Role);
 public sealed record SetUserActiveRequest(bool Active);
 public sealed record RestoreRequest(int Version, List<OrderDto>? Orders);
 public sealed record UserProfile(Guid Id, string Email, string DisplayName, string Role, bool Active);
