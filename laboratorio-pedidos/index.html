@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f6f2">
+  <meta name="description" content="Gestion des commandes d'Adent Laboratoire Dentaire.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./logo-adent.png" type="image/png">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Commandes · Adent Laboratoire Dentaire</title>
+</head>
+<body>
+  <section class="auth-screen" id="authScreen">
+    <div class="auth-card">
+      <img class="auth-logo" src="./logo-adent.png" alt="Adent Laboratoire Dentaire">
+      <p class="eyebrow" data-i18n="authEyebrow">ADENT · LABORATOIRE DENTAIRE</p>
+      <h1 data-i18n="authTitle">Accès au laboratoire</h1>
+      <p class="auth-description" data-i18n="authDescription">Connectez-vous avec votre compte personnel pour consulter les commandes partagées.</p>
+      <label class="language-control auth-language">
+        <span data-i18n="languageLabel">Langue</span>
+        <select id="loginLanguageSelect" aria-label="Langue" data-i18n-aria="languageLabel">
+          <option value="fr">Français</option>
+          <option value="es">Español</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <form id="loginForm" class="auth-form">
+        <label><span data-i18n="email">Adresse e-mail</span><input name="email" type="email" autocomplete="username" required maxlength="254"></label>
+        <label><span data-i18n="password">Mot de passe</span><input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+        <p id="loginMessage" class="auth-message" role="alert" hidden></p>
+        <button id="loginButton" class="primary-button" type="submit" data-i18n="signIn">Se connecter</button>
+      </form>
+    </div>
+  </section>
+
+  <div class="app-shell" id="appShell" hidden>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Adent Laboratorio Dental, inicio">
+        <img src="./logo-adent.png" alt="Adent Laboratorio Dental">
+      </a>
+      <div class="top-actions">
+        <span class="local-badge"><span aria-hidden="true"></span><span data-i18n="localBadge">Sur cet appareil</span></span>
+        <span class="account-name" id="accountName"></span>
+        <button class="quiet-button" id="changePasswordBtn" type="button" data-i18n="changePassword">Changer le mot de passe</button>
+        <button class="quiet-button" id="usersBtn" type="button" data-i18n="manageUsers" hidden>Gérer les accès</button>
+        <label class="language-control">
+          <span class="sr-only" data-i18n="languageLabel">Langue</span>
+          <select id="languageSelect" aria-label="Langue" data-i18n-aria="languageLabel">
+            <option value="fr">Français</option>
+            <option value="es">Español</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <button class="quiet-button" id="backupBtn" type="button" data-i18n="backup">Sauvegarder</button>
+        <button class="quiet-button" id="logoutBtn" type="button" data-i18n="logout">Se déconnecter</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-line"></span><span data-i18n="heroEyebrow">ADENT · LABORATOIRE DENTAIRE</span></p>
+          <h1 data-i18n="heroTitle">Gestion des commandes</h1>
+          <p class="hero-description" data-i18n="heroDescription">Enregistrez les commandes et suivez leur avancement depuis un seul endroit.</p>
+          <button class="primary-button" id="newOrderBtn" type="button">
+            <span class="button-plus" aria-hidden="true">＋</span>
+            <span data-i18n="newOrder">Nouvelle commande</span>
+            <span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="art-ring art-ring-one"></div>
+          <div class="art-ring art-ring-two"></div>
+          <div class="hero-logo-card">
+            <img class="hero-logo" src="./logo-adent.png" alt="">
+          </div>
+        </div>
+      </section>
+
+      <aside class="privacy-note" role="note">
+        <span class="privacy-icon" aria-hidden="true">⌑</span>
+        <div>
+          <strong data-i18n="privacyTitle">Commandes partagées du laboratoire</strong>
+          <p data-i18n="privacyText">Les données sont partagées entre les comptes du laboratoire via une connexion sécurisée. Chaque personne doit utiliser son propre compte.</p>
+          <p class="notification-limit" data-i18n="pushLimit">Les changements s’affichent en temps réel lorsque l’application est ouverte. Les notifications en arrière-plan nécessitent une configuration push supplémentaire.</p>
+        </div>
+      </aside>
+
+      <section class="overview" id="overviewLabel" aria-label="Résumé des commandes" data-i18n-aria="overviewLabel">
+        <article class="metric-card metric-pending">
+          <span class="metric-icon" aria-hidden="true">◷</span>
+          <div><span class="metric-label" data-i18n="pendingLabel">À traiter</span><strong id="pendingCount">0</strong></div>
+          <span class="metric-foot" data-i18n="pendingFoot">à préparer</span>
+        </article>
+        <article class="metric-card metric-complete">
+          <span class="metric-icon" aria-hidden="true">✓</span>
+          <div><span class="metric-label" data-i18n="completedLabel">Terminées</span><strong id="completedCount">0</strong></div>
+          <span class="metric-foot" data-i18n="completedFoot">commandes clôturées</span>
+        </article>
+        <article class="metric-card metric-total">
+          <span class="metric-icon" aria-hidden="true">▤</span>
+          <div><span class="metric-label" data-i18n="totalLabel">Total</span><strong id="totalCount">0</strong></div>
+          <span class="metric-foot" data-i18n="totalFoot">toutes les commandes</span>
+        </article>
+      </section>
+
+      <section class="orders-section" aria-labelledby="ordersTitle">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" data-i18n="tracking">SUIVI</p>
+            <h2 id="ordersTitle" data-i18n="ordersTitle">Commandes du laboratoire</h2>
+          </div>
+          <div class="section-actions">
+            <button class="quiet-button" id="restoreBtn" type="button" data-i18n="restoreBackup">Restaurer une sauvegarde</button>
+            <input id="restoreInput" type="file" accept="application/json" hidden>
+            <button class="quiet-button" id="exportCsvBtn" type="button"><span data-i18n="exportCsv">Exporter en CSV</span> <span aria-hidden="true">↓</span></button>
+          </div>
+        </div>
+
+        <div class="list-toolbar">
+          <label class="search-box">
+            <span aria-hidden="true">⌕</span>
+            <input id="searchInput" type="search" placeholder="Rechercher un patient, un dentiste ou une référence" data-i18n-placeholder="searchPlaceholder" autocomplete="off">
+          </label>
+          <div class="filter-tabs" role="group" aria-label="Filtrar pedidos">
+            <button class="filter-tab active" type="button" data-filter="all" data-i18n="filterAll">Toutes</button>
+            <button class="filter-tab" type="button" data-filter="pending" data-i18n="filterPending">À traiter</button>
+            <button class="filter-tab" type="button" data-filter="completed" data-i18n="filterCompleted">Terminées</button>
+            <button class="filter-tab" type="button" data-filter="material" data-i18n="filterMaterial">Achats labo</button>
+          </div>
+        </div>
+        <div id="ordersList" class="orders-list" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span data-i18n="footerBrand">ADENT · LABORATOIRE DENTAIRE</span>
+      <span data-i18n="footerLocal">Synchronisation sécurisée du laboratoire</span>
+    </footer>
+  </div>
+
+  <dialog id="orderDialog" class="order-dialog">
+    <form id="orderForm" class="dialog-card">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow" id="dialogEyebrow" data-i18n="dialogEyebrow">NOUVELLE COMMANDE</p>
+          <h2 id="dialogTitle">Nouvelle commande</h2>
+        </div>
+        <button class="close-button" id="closeDialogBtn" type="button" aria-label="Fermer le formulaire" data-i18n-aria="closeDialog">×</button>
+      </div>
+      <div class="dialog-fields">
+        <label class="field-wide">
+          <span data-i18n="orderType">Type de commande</span>
+          <select name="type" id="orderType">
+            <option value="dental" data-i18n="clinicalOrder">Commande clinique</option>
+            <option value="material" data-i18n="materialOrder">Achat pour le laboratoire</option>
+          </select>
+        </label>
+      </div>
+      <section id="dentalFields">
+        <div class="dialog-fields">
+          <label>
+            <span data-i18n="dentist">Nom du dentiste</span>
+            <input name="dentist" required maxlength="120" autocomplete="off">
+          </label>
+          <label>
+            <span data-i18n="patient">Nom du patient</span>
+            <input name="patient" required maxlength="120" autocomplete="off">
+          </label>
+          <label class="field-wide">
+            <span data-i18n="implantBrand">Marque de l’implant</span>
+            <input name="brand" required maxlength="100" autocomplete="off">
+          </label>
+        </div>
+        <div class="components-block">
+          <div class="components-heading">
+            <div><span data-i18n="components">Composants</span><small data-i18n="componentsHelp">Une ligne par référence</small></div>
+            <button class="add-line-button" id="addItemBtn" type="button" data-i18n="addReference">＋ Ajouter une référence</button>
+          </div>
+          <div id="orderItems" class="order-items"></div>
+        </div>
+      </section>
+      <section id="materialFields" hidden>
+        <div class="dialog-fields">
+          <label class="field-wide">
+            <span data-i18n="productName">Matériel ou produit</span>
+            <input name="product" required maxlength="160" autocomplete="off">
+          </label>
+          <label>
+            <span data-i18n="productReference">Référence (facultatif)</span>
+            <input name="materialReference" maxlength="160" autocomplete="off">
+          </label>
+          <label>
+            <span data-i18n="quantity">Quantité</span>
+            <input name="quantity" type="number" min="1" step="1" inputmode="numeric" required value="1">
+          </label>
+          <label class="field-wide">
+            <span data-i18n="productDetails">Précisions (facultatif)</span>
+            <textarea name="details" rows="3" maxlength="500"></textarea>
+          </label>
+        </div>
+        <div class="photo-block">
+          <div>
+            <strong data-i18n="productPhoto">Photo du produit</strong>
+            <p data-i18n="photoHelp">Ajoutez une photo pour faciliter l’identification et l’achat.</p>
+          </div>
+          <label class="photo-picker">
+            <span data-i18n="choosePhoto">Ajouter une photo</span>
+            <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
+          </label>
+          <div id="photoPreviewBlock" class="photo-preview" hidden>
+            <img id="photoPreview" alt="">
+            <button class="action-button delete-action" id="removePhotoBtn" type="button" data-i18n="removePhoto">Retirer la photo</button>
+          </div>
+        </div>
+      </section>
+      <div class="dialog-footer">
+        <p data-i18n="completionHelp">La date est ajoutée au moment de la clôture ou de l’achat.</p>
+        <div class="dialog-actions">
+          <button class="quiet-button" id="cancelDialogBtn" type="button" data-i18n="cancel">Annuler</button>
+          <button class="primary-button" id="saveOrderBtn" type="submit"><span data-i18n="saveOrder">Enregistrer</span><span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="usersDialog" class="order-dialog">
+    <form id="userForm" class="dialog-card">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow" data-i18n="usersEyebrow">ADMINISTRATION</p>
+          <h2 data-i18n="usersTitle">Accès au laboratoire</h2>
+        </div>
+        <button class="close-button" id="closeUsersBtn" type="button" aria-label="Fermer le formulaire">×</button>
+      </div>
+      <div class="dialog-fields">
+        <label><span data-i18n="displayName">Nom</span><input name="displayName" required maxlength="100" autocomplete="name"></label>
+        <label><span data-i18n="email">Adresse e-mail</span><input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+        <label class="field-wide"><span data-i18n="newPassword">Mot de passe temporaire (12 caractères minimum)</span><input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+      </div>
+      <div id="usersList" class="users-list" aria-live="polite"></div>
+      <div class="dialog-footer">
+        <p data-i18n="userAccessHelp">Transmettez les identifiants à chaque personne de façon privée.</p>
+        <div class="dialog-actions">
+          <button class="quiet-button" id="cancelUsersBtn" type="button" data-i18n="cancel">Annuler</button>
+          <button class="primary-button" id="createUserBtn" type="submit" data-i18n="createUser">Créer un compte</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="passwordDialog" class="order-dialog">
+    <form id="passwordForm" class="dialog-card">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow" data-i18n="usersEyebrow">ADMINISTRATION</p>
+          <h2 data-i18n="changePasswordTitle">Changer le mot de passe</h2>
+        </div>
+        <button class="close-button" id="closePasswordBtn" type="button" aria-label="Fermer le formulaire" data-i18n-aria="closeDialog">×</button>
+      </div>
+      <div class="dialog-fields">
+        <label class="field-wide"><span data-i18n="currentPassword">Mot de passe actuel</span><input name="currentPassword" type="password" required maxlength="128" autocomplete="current-password"></label>
+        <label><span data-i18n="newAccountPassword">Nouveau mot de passe (12 caractères minimum)</span><input name="newPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+        <label><span data-i18n="confirmPassword">Confirmer le nouveau mot de passe</span><input name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+      </div>
+      <p id="passwordMessage" class="auth-message" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="quiet-button" id="cancelPasswordBtn" type="button" data-i18n="cancel">Annuler</button>
+        <button class="primary-button" id="savePasswordBtn" type="submit" data-i18n="savePassword">Enregistrer le mot de passe</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js" defer></script>
+</body>
+</html>
