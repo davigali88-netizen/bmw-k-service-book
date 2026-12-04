@@ -7,6 +7,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Npgsql;
 using NpgsqlTypes;
@@ -340,7 +341,7 @@ app.MapPost("/api/push/subscriptions", async (
 });
 
 app.MapDelete("/api/push/subscriptions", async (
-    PushSubscriptionDeleteRequest request,
+    [FromBody] PushSubscriptionDeleteRequest request,
     HttpContext context,
     NpgsqlDataSource database,
     PublicOrigin origin,
