@@ -1,4 +1,4 @@
-const CACHE_NAME = 'adent-lab-orders-v11';
+const CACHE_NAME = 'adent-lab-orders-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -23,6 +23,36 @@ self.addEventListener('activate', event => {
     )),
     self.clients.claim()
   ]));
+});
+
+self.addEventListener('push', event => {
+  if (!event.data) return;
+  let message;
+  try {
+    message = event.data.json();
+  } catch (error) {
+    console.error('A push notification contained invalid JSON.', error);
+    return;
+  }
+  event.waitUntil(self.registration.showNotification(message.title || 'Adent', {
+    body: message.body || '',
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-192.png',
+    data: { url: message.url || './' }
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const destination = new URL(event.notification.data?.url || './', self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+    const client = clients.find(item => new URL(item.url).origin === self.location.origin);
+    if (client) {
+      client.navigate(destination);
+      return client.focus();
+    }
+    return self.clients.openWindow(destination);
+  }));
 });
 
 self.addEventListener('fetch', event => {

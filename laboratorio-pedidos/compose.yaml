@@ -28,6 +28,9 @@ services:
       InitialAdmin__Email: ${INITIAL_ADMIN_EMAIL:?Set INITIAL_ADMIN_EMAIL in .env}
       InitialAdmin__DisplayName: ${INITIAL_ADMIN_NAME:?Set INITIAL_ADMIN_NAME in .env}
       InitialAdmin__Password: ${INITIAL_ADMIN_PASSWORD:?Set INITIAL_ADMIN_PASSWORD in .env}
+      WebPush__Subject: ${WEBPUSH_SUBJECT:-}
+      WebPush__PublicKey: ${WEBPUSH_PUBLIC_KEY:-}
+      WebPush__PrivateKey: ${WEBPUSH_PRIVATE_KEY:-}
       PublicOrigin: https://${DOMAIN:?Set DOMAIN in .env}
     depends_on:
       db:

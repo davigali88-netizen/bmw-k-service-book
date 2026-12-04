@@ -26,6 +26,9 @@ services:
       InitialAdmin__Email: ${INITIAL_ADMIN_EMAIL:?Set INITIAL_ADMIN_EMAIL in .env.local}
       InitialAdmin__DisplayName: ${INITIAL_ADMIN_NAME:?Set INITIAL_ADMIN_NAME in .env.local}
       InitialAdmin__Password: ${INITIAL_ADMIN_PASSWORD:?Set INITIAL_ADMIN_PASSWORD in .env.local}
+      WebPush__Subject: ${WEBPUSH_SUBJECT:-}
+      WebPush__PublicKey: ${WEBPUSH_PUBLIC_KEY:-}
+      WebPush__PrivateKey: ${WEBPUSH_PRIVATE_KEY:-}
       PublicOrigin: ${LOCAL_ORIGIN:?Set LOCAL_ORIGIN in .env.local}
     depends_on:
       db:

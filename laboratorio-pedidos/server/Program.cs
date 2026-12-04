@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Npgsql;
 using NpgsqlTypes;
+using WebPush;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 50 * 1024 * 1024);
@@ -19,6 +20,15 @@ var initialAdminEmail = NormalizeEmail(builder.Configuration["InitialAdmin:Email
 var initialAdminName = builder.Configuration["InitialAdmin:DisplayName"]?.Trim();
 var initialAdminPassword = builder.Configuration["InitialAdmin:Password"];
 var publicOrigin = builder.Configuration["PublicOrigin"] ?? builder.Configuration["RENDER_EXTERNAL_URL"];
+var webPushOptions = new WebPushOptions(
+    builder.Configuration["WebPush:Subject"],
+    builder.Configuration["WebPush:PublicKey"],
+    builder.Configuration["WebPush:PrivateKey"]);
+if (webPushOptions.IsPartiallyConfigured)
+{
+    throw new InvalidOperationException(
+        "Configure WebPush__Subject, WebPush__PublicKey, and WebPush__PrivateKey together, or leave all three unset.");
+}
 if (string.IsNullOrWhiteSpace(connectionString) ||
     string.IsNullOrWhiteSpace(initialAdminEmail) ||
     string.IsNullOrWhiteSpace(initialAdminName) ||
@@ -36,6 +46,9 @@ builder.Services.AddSingleton(NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<PasswordHasher<AppUser>>();
 builder.Services.AddSingleton<RealtimeHub>();
 builder.Services.AddSingleton(new PublicOrigin(publicUri!));
+builder.Services.AddSingleton(webPushOptions);
+builder.Services.AddSingleton<WebPushClient>();
+builder.Services.AddSingleton<PushNotificationService>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -253,6 +266,115 @@ app.MapGet("/api/me", async (HttpContext context, NpgsqlDataSource database, Can
     return user is null ? Results.Unauthorized() : Results.Ok(ToProfile(user));
 });
 
+app.MapGet("/api/push/config", async (
+    HttpContext context,
+    NpgsqlDataSource database,
+    WebPushOptions options,
+    CancellationToken cancellationToken) =>
+{
+    var user = await GetCurrentUserAsync(context, database, cancellationToken);
+    if (user is null)
+    {
+        return Results.Unauthorized();
+    }
+    if (user.Role is not ("admin" or "manager"))
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    return Results.Ok(new PushConfiguration(options.IsConfigured, options.PublicKey));
+});
+
+app.MapPost("/api/push/subscriptions", async (
+    PushSubscriptionRequest request,
+    HttpContext context,
+    NpgsqlDataSource database,
+    WebPushOptions options,
+    PublicOrigin origin,
+    CancellationToken cancellationToken) =>
+{
+    if (!HasExpectedOrigin(context, origin))
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    var user = await GetCurrentUserAsync(context, database, cancellationToken);
+    if (user is null)
+    {
+        return Results.Unauthorized();
+    }
+    if (user.Role is not ("admin" or "manager"))
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+    if (!options.IsConfigured)
+    {
+        return Results.Conflict(new { error = "push_not_configured" });
+    }
+    if (!PushSubscriptionRules.IsAllowedEndpoint(request.Endpoint) ||
+        !PushSubscriptionRules.IsBase64Url(request.P256dh, 80, 100) ||
+        !PushSubscriptionRules.IsBase64Url(request.Auth, 16, 32) ||
+        !PushSubscriptionRules.IsSupportedLanguage(request.Language))
+    {
+        return Results.BadRequest(new { error = "invalid_push_subscription" });
+    }
+
+    await using var connection = await database.OpenConnectionAsync(cancellationToken);
+    await using var command = new NpgsqlCommand(
+        """
+        INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, language)
+        VALUES (@endpoint, @user_id, @p256dh, @auth, @language)
+        ON CONFLICT (endpoint) DO UPDATE
+        SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh,
+            auth = EXCLUDED.auth, language = EXCLUDED.language,
+            updated_at = clock_timestamp()
+        """,
+        connection);
+    command.Parameters.AddWithValue("endpoint", request.Endpoint!);
+    command.Parameters.AddWithValue("user_id", NpgsqlDbType.Uuid, user.Id);
+    command.Parameters.AddWithValue("p256dh", request.P256dh!);
+    command.Parameters.AddWithValue("auth", request.Auth!);
+    command.Parameters.AddWithValue("language", request.Language ?? "fr");
+    await command.ExecuteNonQueryAsync(cancellationToken);
+    return Results.NoContent();
+});
+
+app.MapDelete("/api/push/subscriptions", async (
+    PushSubscriptionDeleteRequest request,
+    HttpContext context,
+    NpgsqlDataSource database,
+    PublicOrigin origin,
+    CancellationToken cancellationToken) =>
+{
+    if (!HasExpectedOrigin(context, origin))
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    var user = await GetCurrentUserAsync(context, database, cancellationToken);
+    if (user is null)
+    {
+        return Results.Unauthorized();
+    }
+    if (user.Role is not ("admin" or "manager"))
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+    if (!PushSubscriptionRules.IsAllowedEndpoint(request.Endpoint))
+    {
+        return Results.BadRequest(new { error = "invalid_push_subscription" });
+    }
+
+    await using var connection = await database.OpenConnectionAsync(cancellationToken);
+    await using var command = new NpgsqlCommand(
+        "DELETE FROM push_subscriptions WHERE endpoint = @endpoint AND user_id = @user_id",
+        connection);
+    command.Parameters.AddWithValue("endpoint", request.Endpoint!);
+    command.Parameters.AddWithValue("user_id", NpgsqlDbType.Uuid, user.Id);
+    await command.ExecuteNonQueryAsync(cancellationToken);
+    return Results.NoContent();
+});
+
 app.MapGet("/api/orders", async (HttpContext context, NpgsqlDataSource database, CancellationToken cancellationToken) =>
 {
     if (await GetCurrentUserAsync(context, database, cancellationToken) is null)
@@ -279,6 +401,7 @@ app.MapPost("/api/orders", async (
     HttpContext context,
     NpgsqlDataSource database,
     RealtimeHub hub,
+    PushNotificationService pushNotifications,
     PublicOrigin origin,
     CancellationToken cancellationToken) =>
 {
@@ -293,7 +416,7 @@ app.MapPost("/api/orders", async (
         return Results.Unauthorized();
     }
 
-    if (!TryValidateOrder(order, out var photo, out var validationError))
+    if (!OrderValidation.TryValidate(order, out var photo, out var validationError))
     {
         return Results.BadRequest(new { error = validationError });
     }
@@ -303,6 +426,7 @@ app.MapPost("/api/orders", async (
     {
         var saved = await InsertOrderAsync(connection, null, order, photo, user.Id, cancellationToken);
         hub.Publish(new OrderChanged("created", order.Id, user.Id));
+        await pushNotifications.NotifyResponsibleUsersAsync(order.Type, order.Urgent, cancellationToken);
         return Results.Created($"/api/orders/{order.Id}", saved);
     }
     catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
@@ -317,6 +441,7 @@ app.MapPut("/api/orders/{id:guid}", async (
     HttpContext context,
     NpgsqlDataSource database,
     RealtimeHub hub,
+    PushNotificationService pushNotifications,
     PublicOrigin origin,
     CancellationToken cancellationToken) =>
 {
@@ -335,7 +460,7 @@ app.MapPut("/api/orders/{id:guid}", async (
     {
         return Results.BadRequest(new { error = "invalid_order" });
     }
-    if (!TryValidateOrder(order, out var photo, out var validationError))
+    if (!OrderValidation.TryValidate(order, out var photo, out var validationError))
     {
         return Results.BadRequest(new { error = validationError });
     }
@@ -348,7 +473,7 @@ app.MapPut("/api/orders/{id:guid}", async (
     await using var connection = await database.OpenConnectionAsync(cancellationToken);
     await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
     await using var select = new NpgsqlCommand(
-        "SELECT completed, completed_at, updated_at FROM orders WHERE id = @id FOR UPDATE",
+        "SELECT completed, completed_at, COALESCE((payload->>'urgent')::boolean, FALSE), updated_at FROM orders WHERE id = @id FOR UPDATE",
         connection,
         transaction);
     select.Parameters.AddWithValue("id", NpgsqlDbType.Uuid, id);
@@ -360,7 +485,8 @@ app.MapPut("/api/orders/{id:guid}", async (
 
     var wasCompleted = reader.GetBoolean(0);
     var previousCompletedAt = reader.IsDBNull(1) ? "" : reader.GetDateTime(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    var actualUpdatedAt = reader.GetDateTime(2);
+    var wasUrgent = reader.GetBoolean(2);
+    var actualUpdatedAt = reader.GetDateTime(3);
     await reader.CloseAsync();
     if (DateTime.SpecifyKind(actualUpdatedAt, DateTimeKind.Utc) != expectedUpdatedAt.UtcDateTime)
     {
@@ -375,6 +501,10 @@ app.MapPut("/api/orders/{id:guid}", async (
     var saved = await UpdateOrderAsync(connection, transaction, order, photo, user.Id, cancellationToken);
     await transaction.CommitAsync(cancellationToken);
     hub.Publish(new OrderChanged("updated", order.Id, user.Id));
+    if (!order.Completed && order.Urgent && !wasUrgent)
+    {
+        await pushNotifications.NotifyResponsibleUsersAsync(order.Type, true, cancellationToken);
+    }
     return Results.Ok(saved);
 });
 
@@ -584,7 +714,7 @@ app.MapPost("/api/orders/restore", async (
     var ids = new HashSet<Guid>();
     foreach (var order in request.Orders)
     {
-        if (!TryValidateOrder(order, out var photo, out _) ||
+        if (!OrderValidation.TryValidate(order, out var photo, out _) ||
             !Guid.TryParse(order.Id, out var id) || !ids.Add(id))
         {
             return Results.BadRequest(new { error = "invalid_backup" });
@@ -669,6 +799,16 @@ static async Task InitializeDatabaseAsync(
             created_at timestamptz NOT NULL DEFAULT now()
         );
         CREATE INDEX IF NOT EXISTS sessions_expiration_idx ON sessions (expires_at);
+        CREATE TABLE IF NOT EXISTS push_subscriptions (
+            endpoint text PRIMARY KEY,
+            user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            p256dh text NOT NULL,
+            auth text NOT NULL,
+            language text NOT NULL DEFAULT 'fr' CHECK (language IN ('fr', 'es', 'en')),
+            created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now()
+        );
+        CREATE INDEX IF NOT EXISTS push_subscriptions_user_idx ON push_subscriptions (user_id);
         CREATE TABLE IF NOT EXISTS orders (
             id uuid PRIMARY KEY,
             order_type text NOT NULL CHECK (order_type IN ('dental', 'material')),
@@ -860,80 +1000,6 @@ static string? NormalizeEmail(string? email)
 static UserProfile ToProfile(AppUser user) =>
     new(user.Id, user.Email, user.DisplayName, user.Role, user.Active);
 
-static bool TryValidateOrder(OrderDto order, out byte[]? photo, out string? error)
-{
-    photo = null;
-    error = null;
-    if (!Guid.TryParse(order.Id, out _) ||
-        !IsDate(order.CreatedAt) ||
-        (order.Type != "dental" && order.Type != "material") ||
-        (order.Completed && !IsDate(order.CompletedAt)) ||
-        (!order.Completed && order.CompletedAt != ""))
-    {
-        error = "invalid_order";
-        return false;
-    }
-
-    if (order.Type == "dental")
-    {
-        if (!HasText(order.Dentist, 120) || !HasText(order.Patient, 120) ||
-            !HasText(order.Brand, 100) || order.Items is null ||
-            order.Items.Length is < 1 or > 50 ||
-            order.Items.Any(item => !HasText(item.Reference, 160) || item.Units is < 1 or > 100000))
-        {
-            error = "invalid_dental_order";
-            return false;
-        }
-    }
-    else if (!HasText(order.Product, 160) ||
-        (order.Reference?.Length ?? 0) > 160 ||
-        (order.Details?.Length ?? 0) > 500 ||
-        order.Quantity is < 1 or > 100000)
-    {
-        error = "invalid_material_order";
-        return false;
-    }
-
-    if (string.IsNullOrEmpty(order.Photo))
-    {
-        return true;
-    }
-    const string prefix = "data:image/jpeg;base64,";
-    if (order.Type != "material" || !order.Photo.StartsWith(prefix, StringComparison.Ordinal) ||
-        order.Photo.Length > 2_500_000)
-    {
-        error = "invalid_photo";
-        return false;
-    }
-    try
-    {
-        photo = Convert.FromBase64String(order.Photo[prefix.Length..]);
-    }
-    catch (FormatException)
-    {
-        error = "invalid_photo";
-        return false;
-    }
-    if (photo.Length > 1_875_000 || photo.Length < 3 ||
-        photo[0] != 0xff || photo[1] != 0xd8 || photo[2] != 0xff)
-    {
-        photo = null;
-        error = "invalid_photo";
-        return false;
-    }
-
-    return true;
-}
-
-static bool HasText(string? value, int maxLength) =>
-    !string.IsNullOrWhiteSpace(value) && value.Trim().Length <= maxLength;
-
-static bool IsDate(string value) =>
-    DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
-
-static DateOnly ToDate(string value) =>
-    DateOnly.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture);
-
 static OrderDto ReadOrder(NpgsqlDataReader reader)
 {
     var order = JsonSerializer.Deserialize<OrderDto>(reader.GetString(0), AppJson.Options)
@@ -1014,9 +1080,9 @@ static void AddOrderParameters(
 {
     command.Parameters.AddWithValue("id", NpgsqlDbType.Uuid, id);
     command.Parameters.AddWithValue("order_type", order.Type);
-    command.Parameters.AddWithValue("created_at", NpgsqlDbType.Date, ToDate(order.CreatedAt));
+    command.Parameters.AddWithValue("created_at", NpgsqlDbType.Date, OrderValidation.ToDate(order.CreatedAt));
     command.Parameters.AddWithValue("completed", order.Completed);
-    object completedAt = order.Completed ? ToDate(order.CompletedAt) : DBNull.Value;
+    object completedAt = order.Completed ? OrderValidation.ToDate(order.CompletedAt) : DBNull.Value;
     command.Parameters.AddWithValue("completed_at", NpgsqlDbType.Date, completedAt);
     command.Parameters.AddWithValue("payload", NpgsqlDbType.Jsonb, json);
     command.Parameters.AddWithValue("photo", NpgsqlDbType.Bytea, (object?)photo ?? DBNull.Value);
@@ -1027,6 +1093,9 @@ public sealed record LoginRequest(string? Email, string? Password);
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 public sealed record CreateUserRequest(string? Email, string? DisplayName, string? Password, string? Role);
 public sealed record SetUserActiveRequest(bool Active);
+public sealed record PushSubscriptionRequest(string? Endpoint, string? P256dh, string? Auth, string? Language);
+public sealed record PushSubscriptionDeleteRequest(string? Endpoint);
+public sealed record PushConfiguration(bool Enabled, string? PublicKey);
 public sealed record RestoreRequest(int Version, List<OrderDto>? Orders);
 public sealed record UserProfile(Guid Id, string Email, string DisplayName, string Role, bool Active);
 public sealed record AppUser(Guid Id, string Email, string DisplayName, string Role, bool Active, string PasswordHash);
@@ -1050,7 +1119,20 @@ public sealed record OrderDto
     public int Quantity { get; init; }
     public string? Details { get; init; }
     public string? Photo { get; init; }
+    public bool Urgent { get; init; }
     public string? UpdatedAt { get; init; }
+}
+
+public sealed record WebPushOptions(string? Subject, string? PublicKey, string? PrivateKey)
+{
+    public bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(Subject) &&
+        !string.IsNullOrWhiteSpace(PublicKey) &&
+        !string.IsNullOrWhiteSpace(PrivateKey);
+
+    public bool IsPartiallyConfigured =>
+        new[] { Subject, PublicKey, PrivateKey }.Any(value => !string.IsNullOrWhiteSpace(value)) &&
+        !IsConfigured;
 }
 
 public static class AppJson

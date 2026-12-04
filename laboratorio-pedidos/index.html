@@ -42,6 +42,7 @@
       <div class="top-actions">
         <span class="local-badge"><span aria-hidden="true"></span><span data-i18n="localBadge">Sur cet appareil</span></span>
         <span class="account-name" id="accountName"></span>
+        <button class="quiet-button" id="pushBtn" type="button" data-i18n="enableNotifications" hidden>Activer les notifications</button>
         <button class="quiet-button" id="changePasswordBtn" type="button" data-i18n="changePassword">Changer le mot de passe</button>
         <button class="quiet-button" id="usersBtn" type="button" data-i18n="manageUsers" hidden>Gérer les accès</button>
         <label class="language-control">
@@ -207,7 +208,7 @@
           </div>
           <label class="photo-picker">
             <span data-i18n="choosePhoto">Ajouter une photo</span>
-            <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
+            <input id="photoInput" type="file" accept="image/*" capture="environment">
           </label>
           <div id="photoPreviewBlock" class="photo-preview" hidden>
             <img id="photoPreview" alt="">

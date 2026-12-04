@@ -4,11 +4,34 @@ Aplicación independiente y adaptable a móvil para gestionar pedidos del labora
 
 ## Arquitectura
 
-- `server/`: API ASP.NET Core 10, autenticación por cuenta y roles, PostgreSQL, pedidos y fotos, y eventos en tiempo real para usuarios conectados.
+- `server/`: API ASP.NET Core 10, autenticación por cuenta y roles, PostgreSQL, pedidos y fotos, eventos en tiempo real y Web Push opcional para responsables.
 - `compose.yaml`: PostgreSQL privado, API y Caddy para HTTPS automático.
 - `sw.js` / `manifest.webmanifest`: instalación PWA; las respuestas de la API se excluyen de la caché del navegador.
 
 La interfaz requiere la API para iniciar sesión y gestionar pedidos. El servidor estático `serve.ps1` solo muestra los archivos y no es operativo; la opción de servidor local con API y base de datos se describe a continuación. Los pedidos no se guardan en el almacenamiento local del navegador.
+
+## Notificaciones Android
+
+La app puede enviar notificaciones Web Push a las cuentas `manager` y `admin` con una suscripción activa. Cada responsable las activa desde su propio dispositivo con **Activar las notificaciones** y acepta el permiso de Android/Chrome. Los mensajes solo indican si se trata de una nueva orden clínica o una compra de laboratorio; no incluyen nombres ni detalles de pacientes.
+
+El envío está **desactivado hasta configurar VAPID** en el servidor. No requiere crear un proyecto Firebase; Chrome Android entrega los mensajes mediante su servicio push. Se admiten los endpoints oficiales de FCM y Mozilla Push. Genera un par de claves una sola vez en una consola .NET temporal:
+
+```csharp
+using WebPush;
+var keys = VapidHelper.GenerateVapidKeys();
+Console.WriteLine($"Public: {keys.PublicKey}");
+Console.WriteLine($"Private: {keys.PrivateKey}");
+```
+
+Prepara la consola temporal con `dotnet new console -n GenerateWebPushKeys` y `dotnet add .\GenerateWebPushKeys\ package WebPush --version 1.0.13`; pega el fragmento en `GenerateWebPushKeys/Program.cs` y ejecuta `dotnet run --project .\GenerateWebPushKeys`. No guardes ni compartas la clave privada en el repositorio.
+
+Configura juntas estas variables en el entorno del servidor (`.env` para Docker Compose o variables privadas del servicio Render): `WebPush__Subject` (`mailto:correo-de-contacto` o URL), `WebPush__PublicKey` y `WebPush__PrivateKey`. Conserva la clave privada solo en el servidor y no cambies el par después de que los móviles se suscriban. Si falta alguna, el API informa que las notificaciones aún no están configuradas y no afirma que el envío funcione. Para probar, abre la PWA por HTTPS en Android, inicia sesión como responsable, activa el permiso y crea un pedido sintético desde otra cuenta.
+
+## Fotos y urgencia
+
+Al añadir una foto a una compra de laboratorio, la app convierte la imagen del móvil a JPEG, la guarda junto con el pedido y la muestra en su ficha. El archivo seleccionado puede ocupar hasta 20 MB; la imagen convertida debe quedar por debajo de 1,9 MB para guardarse en PostgreSQL. Las fotos son opcionales y solo están disponibles para compras de materiales.
+
+En cada pedido pendiente, usa **! Marcar como urgente** para mostrar la marca roja, destacar la ficha y situarla antes del resto de pendientes. La misma acción permite retirar la urgencia.
 
 ## Prueba en este PC (Windows, sin Docker)
 
@@ -49,10 +72,10 @@ El acceso LAN usa HTTP sin cifrar y la instalación PWA en un móvil requiere HT
 
 ## Prueba remota gratuita (solo datos sintéticos)
 
-Hay un Blueprint de Render en `render.yaml` para una prueba compartida sin contratar un dominio. Usa Frankfurt, HTTPS y el subdominio gratuito `onrender.com`; no se ha creado ni publicado ningún servicio.
+Hay un Blueprint de Render en `render.yaml` para una prueba compartida sin contratar un dominio. La demo pública existente usa Frankfurt, HTTPS y el subdominio gratuito `onrender.com`; los cambios de esta tarea no se han desplegado.
 
 1. Publica los cambios de esta app en una rama de GitHub y conecta ese repositorio a Render.
-2. Crea un Blueprint y selecciona `laboratorio-pedidos/render.yaml`. Conserva la región Frankfurt y el plan gratuito; usa un correo de prueba y una contraseña única para la cuenta administradora inicial.
+2. Crea un Blueprint y selecciona `laboratorio-pedidos/render.yaml`. Conserva la región Frankfurt y el plan gratuito; usa un correo de prueba y una contraseña única para la cuenta administradora inicial. Las tres variables `WebPush__*` son opcionales; complétalas en la configuración privada del servicio para activar push.
 3. Usa únicamente nombres y productos ficticios. El servicio gratuito se suspende tras 15 minutos sin tráfico y puede tardar alrededor de un minuto en reanudarse. La base gratuita tiene 1 GB, no incluye copias de seguridad y caduca a los 30 días; los datos se eliminan si no se actualiza durante el periodo de gracia. No es adecuado para pedidos reales ni datos de pacientes.
 
 ## Preparar el VPS
@@ -89,6 +112,14 @@ Guarda y cifra la copia fuera del VPS, limita su acceso y define una retención.
 
 - Los pedidos y las fotos se comparten entre cuentas y dispositivos conectados.
 - El administrador gestiona las cuentas y las copias; el rol de responsable puede marcar y reabrir pedidos o compras sin administrar usuarios ni restaurar datos.
-- Los avisos en tiempo real funcionan mientras la app está abierta. No se ha configurado Web Push y no hay notificaciones cuando está cerrada.
+- Los avisos en tiempo real funcionan mientras la app está abierta. Las notificaciones Android requieren configurar las claves VAPID y que cada responsable otorgue permiso en su dispositivo.
 - No se importan automáticamente registros de la versión antigua guardados en `localStorage`.
-- El despliegue real todavía no está publicado ni verificado contra PostgreSQL/Docker en esta máquina. No introduzcas datos identificables hasta que el servicio esté desplegado, se haya probado y se hayan confirmado las condiciones de privacidad y las copias.
+- La demo pública gratuita sigue siendo solo para datos sintéticos; esta versión con Web Push aún no se ha desplegado ni probado contra el servicio remoto. No introduzcas datos identificables hasta completar una revisión de privacidad y copias de seguridad en un entorno adecuado.
+
+## Pruebas focalizadas
+
+Ejecuta las validaciones de fotos, prioridad urgente, privacidad del contenido push y límites de endpoints push con:
+
+```sh
+dotnet test server.Tests/AdentLab.Api.Tests.csproj -c Release
+```

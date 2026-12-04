@@ -2,6 +2,7 @@ const LANGUAGE_KEY = 'adent-lab-language';
 const BACKUP_VERSION = 1;
 const DEFAULT_FILTER = 'all';
 const MAX_PHOTO_DATA_LENGTH = 2_500_000;
+const MAX_PHOTO_FILE_SIZE = 20 * 1024 * 1024;
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -45,7 +46,14 @@ const translations = {
     heroDescription: 'Enregistrez les commandes et suivez leur avancement depuis un seul endroit.',
     newOrder: 'Nouvelle commande', privacyTitle: 'Commandes partagées du laboratoire',
     privacyText: 'Les commandes sont stockées sur le serveur du laboratoire et partagées entre les comptes. Chaque personne doit utiliser son propre compte.',
-    pushLimit: 'Les changements s’affichent en temps réel lorsque l’application est ouverte. Les notifications en arrière-plan nécessitent une configuration push supplémentaire.',
+    pushLimit: 'Les notifications Android nécessitent l’activation par chaque responsable et la configuration serveur Web Push. Aucun nom de patient n’est inclus.',
+    enableNotifications: 'Activer les notifications', disableNotifications: 'Désactiver les notifications',
+    pushNotConfigured: 'Notifications non configurées', pushUnsupported: 'Notifications indisponibles',
+    pushPermissionDenied: 'Autorisez les notifications dans les réglages Android et du navigateur.',
+    pushEnabled: 'Notifications activées sur cet appareil.', pushDisabled: 'Notifications désactivées sur cet appareil.',
+    pushSubscribeError: 'Impossible de configurer les notifications sur cet appareil.',
+    urgentLabel: 'Urgent',
+    markUrgent: 'Marquer comme urgente', removeUrgency: 'Retirer le statut urgent',
     overviewLabel: 'Résumé des commandes', pendingLabel: 'À traiter', pendingFoot: 'à préparer',
     completedLabel: 'Terminées', completedFoot: 'commandes clôturées', totalLabel: 'Total',
     totalFoot: 'toutes les commandes', tracking: 'SUIVI', ordersTitle: 'Commandes du laboratoire',
@@ -85,15 +93,16 @@ const translations = {
     restoreFailed: 'Impossible de restaurer la sauvegarde.',
     requiredDental: 'Renseignez le dentiste, le patient, la marque et une référence valide.',
     requiredMaterial: 'Indiquez le produit et une quantité valide.',
-    imageUnsupported: 'Choisissez une image JPG, PNG ou WebP.',
-    imageTooLarge: 'La photo doit faire moins de 12 Mo.',
+    imageUnsupported: 'Choisissez une photo lisible depuis cet appareil.',
+    imageTooLarge: 'La photo doit faire moins de 20 Mo.',
     imageReadError: 'Impossible de lire cette image.', photoAdded: 'Photo ajoutée.',
     storageError: 'Enregistrement impossible : libérez de l’espace ou exportez une sauvegarde.',
     languageSaved: 'Langue mise à jour', languageStorageError: 'Langue modifiée pour cette session seulement.',
     csvDate: 'Date', csvType: 'Type',
     csvDentist: 'Dentiste', csvPatient: 'Patient', csvImplant: 'Marque de l’implant',
     csvProduct: 'Produit / matériel', csvReference: 'Référence / composant',
-    csvQuantity: 'Quantité', csvStatus: 'État', csvCompletionDate: 'Date de clôture'
+    csvQuantity: 'Quantité', csvStatus: 'État', csvUrgent: 'Urgence',
+    csvCompletionDate: 'Date de clôture'
   },
   es: {
     appTitle: 'Pedidos · Adent Laboratorio Dental',
@@ -134,7 +143,14 @@ const translations = {
     heroDescription: 'Registra pedidos y consulta su estado en un solo lugar.',
     newOrder: 'Nuevo pedido', privacyTitle: 'Pedidos compartidos del laboratorio',
     privacyText: 'Los pedidos se guardan en el servidor del laboratorio y se comparten entre las cuentas. Cada persona debe usar su propia cuenta.',
-    pushLimit: 'Los cambios aparecen en tiempo real cuando la aplicación está abierta. Las notificaciones en segundo plano requieren configurar el servicio push.',
+    pushLimit: 'Las notificaciones Android requieren activación por cada responsable y configurar Web Push en el servidor. No incluyen nombres de pacientes.',
+    enableNotifications: 'Activar notificaciones', disableNotifications: 'Desactivar notificaciones',
+    pushNotConfigured: 'Notificaciones sin configurar', pushUnsupported: 'Notificaciones no disponibles',
+    pushPermissionDenied: 'Permite las notificaciones en los ajustes de Android y del navegador.',
+    pushEnabled: 'Notificaciones activadas en este dispositivo.', pushDisabled: 'Notificaciones desactivadas en este dispositivo.',
+    pushSubscribeError: 'No se pudieron configurar las notificaciones en este dispositivo.',
+    urgentLabel: 'Urgente',
+    markUrgent: 'Marcar como urgente', removeUrgency: 'Quitar la marca de urgente',
     overviewLabel: 'Resumen de pedidos', pendingLabel: 'Pendientes', pendingFoot: 'por preparar',
     completedLabel: 'Completados', completedFoot: 'pedidos finalizados', totalLabel: 'Total',
     totalFoot: 'todos los pedidos', tracking: 'SEGUIMIENTO', ordersTitle: 'Pedidos del laboratorio',
@@ -174,15 +190,16 @@ const translations = {
     restoreFailed: 'No se pudo restaurar la copia.',
     requiredDental: 'Indica el dentista, el paciente, la marca y una referencia válida.',
     requiredMaterial: 'Indica el producto y una cantidad válida.',
-    imageUnsupported: 'Elige una imagen JPG, PNG o WebP.',
-    imageTooLarge: 'La foto debe ocupar menos de 12 MB.',
+    imageUnsupported: 'Elige una foto legible en este dispositivo.',
+    imageTooLarge: 'La foto debe ocupar menos de 20 MB.',
     imageReadError: 'No se pudo leer esta imagen.', photoAdded: 'Foto añadida.',
     storageError: 'No se pudo guardar: libera espacio o exporta una copia.',
     languageSaved: 'Idioma actualizado', languageStorageError: 'El idioma solo se ha cambiado durante esta sesión.',
     csvDate: 'Fecha', csvType: 'Tipo',
     csvDentist: 'Dentista', csvPatient: 'Paciente', csvImplant: 'Marca del implante',
     csvProduct: 'Producto / material', csvReference: 'Referencia / componente',
-    csvQuantity: 'Cantidad', csvStatus: 'Estado', csvCompletionDate: 'Fecha de finalización'
+    csvQuantity: 'Cantidad', csvStatus: 'Estado', csvUrgent: 'Urgencia',
+    csvCompletionDate: 'Fecha de finalización'
   },
   en: {
     appTitle: 'Orders · Adent Dental Laboratory',
@@ -223,7 +240,14 @@ const translations = {
     heroDescription: 'Record orders and track their status in one place.',
     newOrder: 'New order', privacyTitle: 'Shared laboratory orders',
     privacyText: 'Orders are stored on the laboratory server and shared between accounts. Each person must use their own account.',
-    pushLimit: 'Changes appear in real time while the app is open. Background notifications require a separate push-service setup.',
+    pushLimit: 'Android notifications require each manager to enable them and the server to be configured for Web Push. They never include patient names.',
+    enableNotifications: 'Enable notifications', disableNotifications: 'Disable notifications',
+    pushNotConfigured: 'Notifications not configured', pushUnsupported: 'Notifications unavailable',
+    pushPermissionDenied: 'Allow notifications in Android and browser settings.',
+    pushEnabled: 'Notifications enabled on this device.', pushDisabled: 'Notifications disabled on this device.',
+    pushSubscribeError: 'Could not configure notifications on this device.',
+    urgentLabel: 'Urgent',
+    markUrgent: 'Mark as urgent', removeUrgency: 'Remove urgent status',
     overviewLabel: 'Order summary', pendingLabel: 'Pending', pendingFoot: 'to prepare',
     completedLabel: 'Completed', completedFoot: 'orders closed', totalLabel: 'Total',
     totalFoot: 'all orders', tracking: 'TRACKING', ordersTitle: 'Laboratory orders',
@@ -263,15 +287,16 @@ const translations = {
     restoreFailed: 'Could not restore the backup.',
     requiredDental: 'Enter the dentist, patient, implant brand and a valid reference.',
     requiredMaterial: 'Enter the product and a valid quantity.',
-    imageUnsupported: 'Choose a JPG, PNG or WebP image.',
-    imageTooLarge: 'The photo must be smaller than 12 MB.',
+    imageUnsupported: 'Choose a photo this device can read.',
+    imageTooLarge: 'The photo must be smaller than 20 MB.',
     imageReadError: 'Could not read this image.', photoAdded: 'Photo added.',
     storageError: 'Could not save: free up space or export a backup.',
     languageSaved: 'Language updated', languageStorageError: 'The language changed for this session only.',
     csvDate: 'Date', csvType: 'Type',
     csvDentist: 'Dentist', csvPatient: 'Patient', csvImplant: 'Implant brand',
     csvProduct: 'Product / material', csvReference: 'Reference / component',
-    csvQuantity: 'Quantity', csvStatus: 'Status', csvCompletionDate: 'Completion date'
+    csvQuantity: 'Quantity', csvStatus: 'Status', csvUrgent: 'Urgency',
+    csvCompletionDate: 'Completion date'
   }
 };
 
@@ -303,6 +328,7 @@ let photoProcessing = false;
 let toastTimer;
 let currentUser = null;
 let realtimeSource = null;
+let pushConfiguration = null;
 
 function isValidOrder(order) {
   if (!order || typeof order !== 'object') return false;
@@ -320,14 +346,16 @@ function isValidOrder(order) {
       Number.isInteger(order.quantity) && order.quantity > 0 &&
       typeof order.photo === 'string' &&
       (order.photo === '' || (order.photo.startsWith('data:image/jpeg;base64,') &&
-        order.photo.length <= MAX_PHOTO_DATA_LENGTH));
+        order.photo.length <= MAX_PHOTO_DATA_LENGTH)) &&
+      (order.urgent === undefined || typeof order.urgent === 'boolean');
   }
   return typeof order.dentist === 'string' &&
     typeof order.patient === 'string' &&
     typeof order.brand === 'string' &&
     Array.isArray(order.items) && order.items.length > 0 &&
     order.items.every(item => item && typeof item.reference === 'string' &&
-      Number.isInteger(item.units) && item.units > 0);
+      Number.isInteger(item.units) && item.units > 0) &&
+    (order.urgent === undefined || typeof order.urgent === 'boolean');
 }
 
 function applyTranslations() {
@@ -427,13 +455,17 @@ function setAuthenticatedUser(user) {
   $('#authScreen').hidden = signedIn;
   $('#appShell').hidden = !signedIn;
   $('#accountName').textContent = user?.displayName ?? '';
+  $('#pushBtn').hidden = !['admin', 'manager'].includes(user?.role);
   $('#usersBtn').hidden = user?.role !== 'admin';
   $('#restoreBtn').hidden = user?.role !== 'admin';
   if (!signedIn) {
+    pushConfiguration = null;
     realtimeSource?.close();
     realtimeSource = null;
     orders = [];
     render();
+  } else {
+    refreshPushButton();
   }
 }
 
@@ -533,6 +565,99 @@ function renderItemInputs(items = [{ reference: '', units: '1' }]) {
   });
 }
 
+function base64UrlToBytes(value) {
+  const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = base64 + '='.repeat((4 - base64.length % 4) % 4);
+  return Uint8Array.from(atob(padded), character => character.charCodeAt(0));
+}
+
+async function refreshPushButton() {
+  const button = $('#pushBtn');
+  if (!currentUser || !['admin', 'manager'].includes(currentUser.role)) return;
+  button.disabled = true;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) ||
+      !('Notification' in window)) {
+    button.textContent = t('pushUnsupported');
+    return;
+  }
+  try {
+    pushConfiguration = await apiRequest('/api/push/config');
+    if (!pushConfiguration.enabled) {
+      button.textContent = t('pushNotConfigured');
+      return;
+    }
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    button.textContent = t(subscription ? 'disableNotifications' : 'enableNotifications');
+    button.disabled = false;
+  } catch (error) {
+    console.error('Push notification configuration could not be loaded.', error);
+    pushConfiguration = null;
+    button.textContent = t('pushSubscribeError');
+  }
+}
+
+async function persistPushSubscription(subscription) {
+  const serialized = subscription.toJSON();
+  await apiRequest('/api/push/subscriptions', {
+    method: 'POST',
+    body: JSON.stringify({
+      endpoint: subscription.endpoint,
+      p256dh: serialized.keys?.p256dh,
+      auth: serialized.keys?.auth,
+      language
+    })
+  });
+}
+
+async function togglePushNotifications() {
+  if (!currentUser || !['admin', 'manager'].includes(currentUser.role)) return;
+  const button = $('#pushBtn');
+  button.disabled = true;
+  try {
+    pushConfiguration = await apiRequest('/api/push/config');
+    if (!pushConfiguration.enabled || !pushConfiguration.publicKey) {
+      showToast(t('pushNotConfigured'));
+      return;
+    }
+    const registration = await navigator.serviceWorker.ready;
+    const existing = await registration.pushManager.getSubscription();
+    if (existing) {
+      await apiRequest('/api/push/subscriptions', {
+        method: 'DELETE',
+        body: JSON.stringify({ endpoint: existing.endpoint })
+      });
+      await existing.unsubscribe();
+      showToast(t('pushDisabled'));
+      return;
+    }
+    let permission = Notification.permission;
+    if (permission === 'default') permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      showToast(t('pushPermissionDenied'));
+      return;
+    }
+    const subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: base64UrlToBytes(pushConfiguration.publicKey)
+    });
+    try {
+      await persistPushSubscription(subscription);
+    } catch (error) {
+      await subscription.unsubscribe();
+      throw error;
+    }
+    showToast(t('pushEnabled'));
+  } catch (error) {
+    console.error('Push notifications could not be updated.', error);
+    showToast(error.message === 'push_not_configured'
+      ? t('pushNotConfigured')
+      : t('pushSubscribeError'));
+  } finally {
+    await refreshPushButton();
+  }
+}
+
 function addItemInput() {
   const items = $$('.item-row', $('#orderItems')).map(row => ({
     reference: $('[data-reference]', row).value,
@@ -591,37 +716,49 @@ function updatePhotoPreview() {
   }
 }
 
-function compressPhoto(file) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const image = new Image();
-    image.onload = () => {
-      URL.revokeObjectURL(url);
-      const scale = Math.min(1, 1000 / Math.max(image.naturalWidth, image.naturalHeight));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(image.naturalWidth * scale);
-      canvas.height = Math.round(image.naturalHeight * scale);
-      const context = canvas.getContext('2d');
-      if (!context) {
-        reject(new Error('Canvas is unavailable.'));
-        return;
-      }
-      context.fillStyle = '#ffffff';
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const photo = canvas.toDataURL('image/jpeg', 0.78);
-      if (photo.length > MAX_PHOTO_DATA_LENGTH) {
-        reject(new Error(t('imageTooLarge')));
-        return;
-      }
-      resolve(photo);
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error(t('imageReadError')));
-    };
-    image.src = url;
-  });
+async function compressPhoto(file) {
+  let image;
+  if ('createImageBitmap' in window) {
+    try {
+      image = await createImageBitmap(file);
+    } catch {
+      image = null;
+    }
+  }
+  if (!image) {
+    image = await new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const element = new Image();
+      element.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(element);
+      };
+      element.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error(t('imageReadError')));
+      };
+      element.src = url;
+    });
+  }
+  try {
+    const imageWidth = image.width || image.naturalWidth;
+    const imageHeight = image.height || image.naturalHeight;
+    if (!imageWidth || !imageHeight) throw new Error(t('imageReadError'));
+    const scale = Math.min(1, 1000 / Math.max(imageWidth, imageHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(imageWidth * scale));
+    canvas.height = Math.max(1, Math.round(imageHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error(t('imageReadError'));
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const photo = canvas.toDataURL('image/jpeg', 0.72);
+    if (photo.length > MAX_PHOTO_DATA_LENGTH) throw new Error(t('imageTooLarge'));
+    return photo;
+  } finally {
+    if (typeof image.close === 'function') image.close();
+  }
 }
 
 function closeDialog() {
@@ -642,7 +779,7 @@ function orderMatchesSearch(order, query) {
 function renderOrderCard(order) {
   const isMaterial = order.type === 'material';
   const card = document.createElement('article');
-  card.className = 'order-card';
+  card.className = `order-card${order.urgent && !order.completed ? ' is-urgent' : ''}`;
 
   const main = document.createElement('div');
   main.className = 'order-main';
@@ -659,6 +796,13 @@ function renderOrderCard(order) {
     ? t(isMaterial ? 'statusPurchased' : 'statusDentalDone')
     : t('statusPending');
   topline.append(title, kind, status);
+  if (order.urgent && !order.completed) {
+    const urgentBadge = document.createElement('span');
+    urgentBadge.className = 'order-urgent';
+    urgentBadge.setAttribute('aria-label', t('urgentLabel'));
+    urgentBadge.textContent = `! ${t('urgentLabel')}`;
+    topline.append(urgentBadge);
+  }
 
   const details = document.createElement('p');
   details.className = 'order-subtitle';
@@ -730,6 +874,12 @@ function renderOrderCard(order) {
   edit.className = 'action-button';
   edit.dataset.editOrder = order.id;
   edit.textContent = t('edit');
+  const urgent = document.createElement('button');
+  urgent.type = 'button';
+  urgent.className = `action-button${order.urgent ? ' urgent-action' : ''}`;
+  urgent.dataset.toggleUrgent = order.id;
+  urgent.setAttribute('aria-pressed', String(Boolean(order.urgent)));
+  urgent.textContent = order.urgent ? t('removeUrgency') : `! ${t('markUrgent')}`;
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = `action-button${order.completed ? '' : ' complete-action'}`;
@@ -742,6 +892,7 @@ function renderOrderCard(order) {
   remove.dataset.deleteOrder = order.id;
   remove.textContent = t('delete');
   actions.append(edit);
+  if (!order.completed) actions.append(urgent);
   if (currentUser?.role === 'admin' || currentUser?.role === 'manager') {
     actions.append(toggle);
   }
@@ -760,6 +911,7 @@ function render() {
         activeFilter === 'completed' ? order.completed : !order.completed))
     .filter(order => orderMatchesSearch(order, query))
     .sort((a, b) => Number(a.completed) - Number(b.completed) ||
+      Number(Boolean(b.urgent)) - Number(Boolean(a.urgent)) ||
       b.createdAt.localeCompare(a.createdAt));
 
   $('#pendingCount').textContent = String(orders.filter(order => !order.completed).length);
@@ -814,7 +966,7 @@ function downloadFile(filename, content, type) {
 function exportCsv() {
   const rows = [[t('csvDate'), t('csvType'), t('csvDentist'), t('csvPatient'),
     t('csvImplant'), t('csvProduct'), t('csvReference'), t('csvQuantity'),
-    t('csvStatus'), t('csvCompletionDate')]];
+    t('csvStatus'), t('csvUrgent'), t('csvCompletionDate')]];
   for (const order of orders) {
     const isMaterial = order.type === 'material';
     const lines = isMaterial ? [{
@@ -834,6 +986,7 @@ function exportCsv() {
         order.completed
           ? t(isMaterial ? 'statusPurchased' : 'statusDentalDone')
           : t('statusPending'),
+        order.urgent ? t('urgentLabel') : '',
         order.completedAt
       ]);
     }
@@ -898,6 +1051,13 @@ function setLanguage(nextLanguage, notify = true) {
     console.error('The interface language could not be saved.', error);
   }
   applyTranslations();
+  if (currentUser && ['admin', 'manager'].includes(currentUser.role) &&
+      pushConfiguration?.enabled && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.ready
+      .then(registration => registration.pushManager.getSubscription())
+      .then(subscription => subscription && persistPushSubscription(subscription))
+      .catch(error => console.error('The push notification language could not be updated.', error));
+  }
   if ($('#orderDialog').open) {
     $('#dialogEyebrow').textContent = editingId ? t('editDialogEyebrow') : t('dialogEyebrow');
     $('#dialogTitle').textContent = editingId ? t('editDialogTitle') : t('newDialogTitle');
@@ -1023,6 +1183,16 @@ $('#ordersList').addEventListener('click', async event => {
     }
     return;
   }
+  if (button.dataset.toggleUrgent) {
+    const order = orders.find(item => item.id === button.dataset.toggleUrgent);
+    if (!order) return;
+    try {
+      await saveOrder({ ...order, urgent: !order.urgent }, true);
+    } catch (error) {
+      showToast(apiErrorMessage(error));
+    }
+    return;
+  }
   if (button.dataset.deleteOrder) {
     if (!window.confirm(t('confirmDelete'))) return;
     try {
@@ -1067,12 +1237,12 @@ $('#orderDialog').addEventListener('click', event => {
 $('#photoInput').addEventListener('change', async event => {
   const file = event.target.files?.[0];
   if (!file) return;
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+  if (file.type && !file.type.startsWith('image/')) {
     showToast(t('imageUnsupported'));
     event.target.value = '';
     return;
   }
-  if (file.size > 12 * 1024 * 1024) {
+  if (file.size > MAX_PHOTO_FILE_SIZE) {
     showToast(t('imageTooLarge'));
     event.target.value = '';
     return;
@@ -1139,6 +1309,7 @@ $('#orderForm').addEventListener('submit', async event => {
     createdAt: existing?.createdAt ?? localDate(),
     completed: existing?.completed ?? false,
     completedAt: existing?.completedAt ?? '',
+    urgent: existing?.urgent ?? false,
     updatedAt: existing?.updatedAt,
     ...fields
   };
@@ -1324,6 +1495,7 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+$('#pushBtn').addEventListener('click', togglePushNotifications);
 applyTranslations();
 renderItemInputs();
 updateOrderType();

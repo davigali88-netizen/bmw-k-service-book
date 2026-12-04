@@ -24,6 +24,12 @@ services:
         value: Responsable Adent
       - key: InitialAdmin__Password
         sync: false
+      - key: WebPush__Subject
+        sync: false
+      - key: WebPush__PublicKey
+        sync: false
+      - key: WebPush__PrivateKey
+        sync: false
 databases:
   - name: adent-laboratory-test-db
     databaseName: adent_orders
