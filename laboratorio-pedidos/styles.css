@@ -175,9 +175,32 @@ button:focus-visible, input:focus-visible { outline: 3px solid #bd5c6660; outlin
 .photo-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .photo-picker:focus-within { outline: 3px solid #bd5c6660; outline-offset: 2px; }
 .photo-preview { display: flex; align-items: center; gap: 12px; padding: 0 0 18px; }
-.photo-preview img { width: 96px; height: 96px; border: 1px solid var(--line); border-radius: 9px; object-fit: cover; }
+.photo-preview-open, .product-photo-button { display: block; padding: 0; border: 0; border-radius: 9px; background: transparent; cursor: zoom-in; }
+.photo-preview-open:focus-visible, .product-photo-button:focus-visible { outline: 3px solid #bd5c6660; outline-offset: 3px; }
+.photo-preview-open:disabled { cursor: default; }
+.photo-preview img { display: block; width: 96px; height: 96px; border: 1px solid var(--line); border-radius: 9px; object-fit: cover; }
 .photo-preview:not([hidden]) { flex: 1 1 100%; }
 .product-photo { display: block; width: 96px; height: 96px; margin-top: 12px; border: 1px solid var(--line); border-radius: 9px; object-fit: cover; }
+.product-photo-button { margin-top: 12px; }
+.product-photo-button .product-photo { margin-top: 0; }
+.install-button { white-space: nowrap; }
+.auth-card .install-button { width: 100%; margin-top: 12px; }
+.install-help-dialog { width: min(440px, calc(100% - 28px)); }
+.install-help-card { max-height: 90vh; }
+.install-help-card .dialog-heading { align-items: center; }
+.install-help-card h2 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 20px; font-weight: 500; }
+.install-help-text { margin: 18px 0 4px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+.photo-viewer { width: min(96vw, 1100px); height: min(94vh, 900px); max-width: none; max-height: 94vh; padding: 0; overflow: hidden; border: 1px solid #514947; border-radius: 12px; background: #211e1d; color: white; }
+.photo-viewer::backdrop { background: #12100fee; }
+.photo-viewer-content { display: flex; width: 100%; height: 100%; min-height: 0; flex-direction: column; }
+.photo-viewer-toolbar { display: flex; min-height: 60px; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-bottom: 1px solid #ffffff24; }
+.photo-viewer-toolbar h2 { margin: 0; font-size: 14px; font-weight: 650; }
+.photo-viewer-controls { display: flex; align-items: center; gap: 6px; }
+.photo-viewer-controls button { display: grid; min-width: 38px; height: 38px; place-items: center; padding: 0 8px; border: 1px solid #ffffff42; border-radius: 7px; background: #ffffff12; color: white; font-size: 16px; }
+.photo-viewer-controls button:focus-visible { outline: 3px solid #f4c7c7; outline-offset: 2px; }
+.photo-viewer-controls #photoZoomLevel { min-width: 44px; color: #eee; font-size: 11px; text-align: center; }
+.photo-viewer-stage { display: flex; min-height: 0; flex: 1; align-items: center; justify-content: center; overflow: auto; padding: 10px; overscroll-behavior: contain; touch-action: pan-x pan-y pinch-zoom; }
+.photo-viewer-stage img { display: block; max-width: none; max-height: none; object-fit: contain; user-select: none; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .dialog-actions .primary-button { min-height: 40px; font-size: 10px; }
 .dialog-actions .quiet-button { min-height: 40px; }
@@ -214,6 +237,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid #bd5c6660; outlin
   .order-card { grid-template-columns: minmax(0, 1fr); padding: 15px; }
   .order-side { min-width: 0; align-items: flex-start; }
   .order-actions { justify-content: flex-start; }
+  .photo-viewer { width: 100vw; height: 100vh; max-height: 100vh; border: 0; border-radius: 0; }
+  .photo-viewer { height: 100dvh; max-height: 100dvh; }
+  .photo-viewer-toolbar { align-items: flex-start; flex-direction: column; }
+  .photo-viewer-controls { width: 100%; justify-content: flex-end; }
 }
 
 @media (max-width: 430px) {
@@ -255,4 +282,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #bd5c6660; outlin
   .language-control select { width: 60px; }
   .top-actions .quiet-button { font-size: 7px; }
   .auth-card { padding: 24px 19px; }
+  .photo-viewer-controls { gap: 4px; }
+  .photo-viewer-controls button { min-width: 34px; height: 36px; }
 }

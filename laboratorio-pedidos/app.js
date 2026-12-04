@@ -11,6 +11,9 @@ const translations = {
     appTitle: 'Commandes · Adent Laboratoire Dentaire',
     appDescription: 'Gestion des commandes d’Adent Laboratoire Dentaire.',
     localBadge: 'Compte connecté', languageLabel: 'Langue', backup: 'Sauvegarder',
+    installApp: 'Installer l’application', installTitle: 'Installer Adent sur cet appareil',
+    installInstructions: 'Dans Chrome sur Android, ouvrez le menu ⋮ puis choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ». Si l’option n’apparaît pas, ouvrez cette page dans Chrome et réessayez.',
+    closeInstall: 'Fermer les instructions',
     changePassword: 'Changer le mot de passe', changePasswordTitle: 'Changer le mot de passe',
     currentPassword: 'Mot de passe actuel', newAccountPassword: 'Nouveau mot de passe (12 caractères minimum)',
     confirmPassword: 'Confirmer le nouveau mot de passe', savePassword: 'Enregistrer le mot de passe',
@@ -75,6 +78,9 @@ const translations = {
     productDetails: 'Précisions (facultatif)', productPhoto: 'Photo du produit',
     photoHelp: 'Ajoutez une photo pour faciliter l’identification et l’achat.',
     choosePhoto: 'Ajouter une photo', removePhoto: 'Retirer la photo',
+    openProductPhoto: 'Ouvrir et agrandir la photo du produit',
+    photoViewerTitle: 'Photo du produit', closePhotoViewer: 'Fermer la photo',
+    zoomIn: 'Agrandir', zoomOut: 'Réduire', zoomFit: 'Ajuster à l’écran',
     completionHelp: 'La date est ajoutée au moment de la clôture ou de l’achat.',
     cancel: 'Annuler', saveOrder: 'Enregistrer', saveChanges: 'Enregistrer les modifications',
     typeDental: 'Commande clinique', typeMaterial: 'Achat pour le laboratoire',
@@ -108,6 +114,9 @@ const translations = {
     appTitle: 'Pedidos · Adent Laboratorio Dental',
     appDescription: 'Gestión de pedidos de Adent Laboratorio Dental.',
     localBadge: 'Sesión iniciada', languageLabel: 'Idioma', backup: 'Copia de seguridad',
+    installApp: 'Instalar aplicación', installTitle: 'Instalar Adent en este dispositivo',
+    installInstructions: 'En Chrome para Android, abre el menú ⋮ y elige «Instalar aplicación» o «Añadir a pantalla de inicio». Si no aparece la opción, abre esta página en Chrome e inténtalo de nuevo.',
+    closeInstall: 'Cerrar instrucciones',
     changePassword: 'Cambiar contraseña', changePasswordTitle: 'Cambiar contraseña',
     currentPassword: 'Contraseña actual', newAccountPassword: 'Nueva contraseña (mínimo 12 caracteres)',
     confirmPassword: 'Confirmar la nueva contraseña', savePassword: 'Guardar contraseña',
@@ -172,6 +181,9 @@ const translations = {
     productDetails: 'Detalles (opcional)', productPhoto: 'Foto del producto',
     photoHelp: 'Añade una foto para facilitar la identificación y la compra.',
     choosePhoto: 'Añadir foto', removePhoto: 'Quitar foto',
+    openProductPhoto: 'Abrir y ampliar la foto del producto',
+    photoViewerTitle: 'Foto del producto', closePhotoViewer: 'Cerrar foto',
+    zoomIn: 'Ampliar', zoomOut: 'Reducir', zoomFit: 'Ajustar a la pantalla',
     completionHelp: 'La fecha se añade al finalizar el pedido o realizar la compra.',
     cancel: 'Cancelar', saveOrder: 'Guardar pedido', saveChanges: 'Guardar cambios',
     typeDental: 'Pedido clínico', typeMaterial: 'Compra de laboratorio',
@@ -205,6 +217,9 @@ const translations = {
     appTitle: 'Orders · Adent Dental Laboratory',
     appDescription: 'Order management for Adent Dental Laboratory.',
     localBadge: 'Signed in', languageLabel: 'Language', backup: 'Back up',
+    installApp: 'Install app', installTitle: 'Install Adent on this device',
+    installInstructions: 'In Chrome on Android, open the ⋮ menu and choose “Install app” or “Add to Home screen”. If the option is not shown, open this page in Chrome and try again.',
+    closeInstall: 'Close instructions',
     changePassword: 'Change password', changePasswordTitle: 'Change password',
     currentPassword: 'Current password', newAccountPassword: 'New password (at least 12 characters)',
     confirmPassword: 'Confirm new password', savePassword: 'Save password',
@@ -269,6 +284,9 @@ const translations = {
     productDetails: 'Details (optional)', productPhoto: 'Product photo',
     photoHelp: 'Add a photo to make identification and purchasing easier.',
     choosePhoto: 'Add photo', removePhoto: 'Remove photo',
+    openProductPhoto: 'Open and enlarge the product photo',
+    photoViewerTitle: 'Product photo', closePhotoViewer: 'Close photo',
+    zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomFit: 'Fit to screen',
     completionHelp: 'The date is recorded when the order is completed or purchased.',
     cancel: 'Cancel', saveOrder: 'Save order', saveChanges: 'Save changes',
     typeDental: 'Clinical order', typeMaterial: 'Laboratory purchase',
@@ -325,6 +343,8 @@ let activeFilter = DEFAULT_FILTER;
 let editingId = null;
 let pendingPhoto = '';
 let photoProcessing = false;
+let deferredInstallPrompt = null;
+let photoZoom = 1;
 let toastTimer;
 let currentUser = null;
 let realtimeSource = null;
@@ -711,9 +731,35 @@ function updatePhotoPreview() {
   block.hidden = !pendingPhoto;
   if (pendingPhoto) {
     preview.src = pendingPhoto;
+    $('#photoPreviewOpen').disabled = false;
   } else {
     preview.removeAttribute('src');
+    $('#photoPreviewOpen').disabled = true;
   }
+}
+
+function updatePhotoViewerZoom() {
+  const image = $('#photoViewerImage');
+  const stage = $('#photoViewerStage');
+  if (!image.naturalWidth || !image.naturalHeight || !stage.clientWidth || !stage.clientHeight) return;
+  const fitScale = Math.min(
+    stage.clientWidth / image.naturalWidth,
+    stage.clientHeight / image.naturalHeight,
+    1
+  );
+  image.style.width = `${Math.round(image.naturalWidth * fitScale * photoZoom)}px`;
+  image.style.height = `${Math.round(image.naturalHeight * fitScale * photoZoom)}px`;
+  $('#photoZoomLevel').textContent = `${Math.round(photoZoom * 100)}%`;
+}
+
+function openPhotoViewer(source) {
+  const viewer = $('#photoViewer');
+  const image = $('#photoViewerImage');
+  photoZoom = 1;
+  image.alt = t('productPhoto');
+  image.src = source;
+  viewer.showModal();
+  requestAnimationFrame(updatePhotoViewerZoom);
 }
 
 async function compressPhoto(file) {
@@ -744,20 +790,56 @@ async function compressPhoto(file) {
     const imageWidth = image.width || image.naturalWidth;
     const imageHeight = image.height || image.naturalHeight;
     if (!imageWidth || !imageHeight) throw new Error(t('imageReadError'));
-    const scale = Math.min(1, 1000 / Math.max(imageWidth, imageHeight));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(imageWidth * scale));
-    canvas.height = Math.max(1, Math.round(imageHeight * scale));
     const context = canvas.getContext('2d');
     if (!context) throw new Error(t('imageReadError'));
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const photo = canvas.toDataURL('image/jpeg', 0.72);
-    if (photo.length > MAX_PHOTO_DATA_LENGTH) throw new Error(t('imageTooLarge'));
-    return photo;
+    let maxDimension = Math.min(Math.max(imageWidth, imageHeight), 1920);
+    let quality = 0.88;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const scale = Math.min(1, maxDimension / Math.max(imageWidth, imageHeight));
+      canvas.width = Math.max(1, Math.round(imageWidth * scale));
+      canvas.height = Math.max(1, Math.round(imageHeight * scale));
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const photo = canvas.toDataURL('image/jpeg', quality);
+      if (photo.length <= MAX_PHOTO_DATA_LENGTH) return photo;
+      if (quality > 0.64) {
+        quality -= 0.08;
+      } else {
+        maxDimension = Math.floor(maxDimension * 0.85);
+        quality = 0.84;
+      }
+    }
+    throw new Error(t('imageTooLarge'));
   } finally {
     if (typeof image.close === 'function') image.close();
+  }
+}
+
+function isAppInstalled() {
+  return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+}
+
+function updateInstallButtons() {
+  $$('[data-install-app]').forEach(button => {
+    button.hidden = isAppInstalled();
+  });
+}
+
+async function installApp() {
+  if (!deferredInstallPrompt) {
+    $('#installHelpDialog').showModal();
+    return;
+  }
+  const prompt = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  try {
+    await prompt.prompt();
+    await prompt.userChoice;
+  } catch (error) {
+    console.error('The app installation prompt could not be opened.', error);
+    $('#installHelpDialog').showModal();
   }
 }
 
@@ -817,11 +899,16 @@ function renderOrderCard(order) {
   main.append(topline, details);
 
   if (isMaterial && order.photo) {
+    const photoButton = document.createElement('button');
+    photoButton.type = 'button';
+    photoButton.className = 'product-photo-button';
+    photoButton.setAttribute('aria-label', t('openProductPhoto'));
     const photo = document.createElement('img');
     photo.className = 'product-photo';
     photo.src = order.photo;
     photo.alt = t('productPhoto');
-    main.append(photo);
+    photoButton.append(photo);
+    main.append(photoButton);
   }
 
   const componentList = document.createElement('ul');
@@ -1230,8 +1317,54 @@ $('#removePhotoBtn').addEventListener('click', () => {
   pendingPhoto = '';
   updatePhotoPreview();
 });
+$('#photoPreviewOpen').addEventListener('click', () => {
+  if (pendingPhoto) openPhotoViewer(pendingPhoto);
+});
+$('#ordersList').addEventListener('click', event => {
+  const button = event.target.closest('.product-photo-button');
+  if (button) openPhotoViewer($('img', button).src);
+});
 $('#orderDialog').addEventListener('click', event => {
   if (event.target === $('#orderDialog')) closeDialog();
+});
+$('#photoViewerImage').addEventListener('load', updatePhotoViewerZoom);
+$('#photoZoomIn').addEventListener('click', () => {
+  photoZoom = Math.min(4, photoZoom * 1.25);
+  updatePhotoViewerZoom();
+});
+$('#photoZoomOut').addEventListener('click', () => {
+  photoZoom = Math.max(1, photoZoom / 1.25);
+  updatePhotoViewerZoom();
+});
+$('#photoZoomFit').addEventListener('click', () => {
+  photoZoom = 1;
+  updatePhotoViewerZoom();
+});
+$('#closePhotoViewer').addEventListener('click', () => $('#photoViewer').close());
+$('#photoViewer').addEventListener('click', event => {
+  if (event.target === $('#photoViewer')) $('#photoViewer').close();
+});
+$('#photoViewer').addEventListener('close', () => {
+  const image = $('#photoViewerImage');
+  image.removeAttribute('src');
+  image.style.removeProperty('width');
+  image.style.removeProperty('height');
+});
+window.addEventListener('resize', () => {
+  if ($('#photoViewer').open) updatePhotoViewerZoom();
+});
+$('#closeInstallHelp').addEventListener('click', () => $('#installHelpDialog').close());
+$('#installHelpDialog').addEventListener('click', event => {
+  if (event.target === $('#installHelpDialog')) $('#installHelpDialog').close();
+});
+$$('[data-install-app]').forEach(button => button.addEventListener('click', installApp));
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  updateInstallButtons();
 });
 
 $('#photoInput').addEventListener('change', async event => {
@@ -1496,6 +1629,7 @@ if ('serviceWorker' in navigator) {
 }
 
 $('#pushBtn').addEventListener('click', togglePushNotifications);
+updateInstallButtons();
 applyTranslations();
 renderItemInputs();
 updateOrderType();

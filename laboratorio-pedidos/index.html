@@ -31,6 +31,7 @@
         <p id="loginMessage" class="auth-message" role="alert" hidden></p>
         <button id="loginButton" class="primary-button" type="submit" data-i18n="signIn">Se connecter</button>
       </form>
+      <button class="quiet-button install-button" type="button" data-install-app data-i18n="installApp">Installer l’application</button>
     </div>
   </section>
 
@@ -42,6 +43,7 @@
       <div class="top-actions">
         <span class="local-badge"><span aria-hidden="true"></span><span data-i18n="localBadge">Sur cet appareil</span></span>
         <span class="account-name" id="accountName"></span>
+        <button class="quiet-button install-button" type="button" data-install-app data-i18n="installApp">Installer l’application</button>
         <button class="quiet-button" id="pushBtn" type="button" data-i18n="enableNotifications" hidden>Activer les notifications</button>
         <button class="quiet-button" id="changePasswordBtn" type="button" data-i18n="changePassword">Changer le mot de passe</button>
         <button class="quiet-button" id="usersBtn" type="button" data-i18n="manageUsers" hidden>Gérer les accès</button>
@@ -211,7 +213,9 @@
             <input id="photoInput" type="file" accept="image/*" capture="environment">
           </label>
           <div id="photoPreviewBlock" class="photo-preview" hidden>
-            <img id="photoPreview" alt="">
+            <button id="photoPreviewOpen" class="photo-preview-open" type="button" aria-label="Ouvrir et agrandir la photo du produit" data-i18n-aria="openProductPhoto" disabled>
+              <img id="photoPreview" alt="">
+            </button>
             <button class="action-button delete-action" id="removePhotoBtn" type="button" data-i18n="removePhoto">Retirer la photo</button>
           </div>
         </div>
@@ -278,6 +282,34 @@
         <button class="primary-button" id="savePasswordBtn" type="submit" data-i18n="savePassword">Enregistrer le mot de passe</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="photoViewer" class="photo-viewer" aria-labelledby="photoViewerHeading">
+    <div class="photo-viewer-content">
+      <div class="photo-viewer-toolbar">
+        <h2 id="photoViewerHeading" data-i18n="photoViewerTitle">Photo du produit</h2>
+        <div class="photo-viewer-controls">
+          <button id="photoZoomOut" type="button" aria-label="Réduire" data-i18n-aria="zoomOut">−</button>
+          <span id="photoZoomLevel" aria-live="polite">100%</span>
+          <button id="photoZoomIn" type="button" aria-label="Agrandir" data-i18n-aria="zoomIn">+</button>
+          <button id="photoZoomFit" type="button" aria-label="Ajuster à l’écran" data-i18n-aria="zoomFit">↔</button>
+          <button id="closePhotoViewer" type="button" aria-label="Fermer la photo" data-i18n-aria="closePhotoViewer">×</button>
+        </div>
+      </div>
+      <div id="photoViewerStage" class="photo-viewer-stage">
+        <img id="photoViewerImage" alt="">
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="installHelpDialog" class="order-dialog install-help-dialog" aria-labelledby="installHelpHeading">
+    <div class="dialog-card install-help-card">
+      <div class="dialog-heading">
+        <h2 id="installHelpHeading" data-i18n="installTitle">Installer Adent sur cet appareil</h2>
+        <button id="closeInstallHelp" class="close-button" type="button" aria-label="Fermer les instructions" data-i18n-aria="closeInstall">×</button>
+      </div>
+      <p class="install-help-text" data-i18n="installInstructions">Dans Chrome sur Android, ouvrez le menu ⋮ puis choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».</p>
+    </div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

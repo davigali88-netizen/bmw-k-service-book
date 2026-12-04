@@ -29,7 +29,7 @@ Configura juntas estas variables en el entorno del servidor (`.env` para Docker 
 
 ## Fotos y urgencia
 
-Al añadir una foto a una compra de laboratorio, la app convierte la imagen del móvil a JPEG, la guarda junto con el pedido y la muestra en su ficha. El archivo seleccionado puede ocupar hasta 20 MB; la imagen convertida debe quedar por debajo de 1,9 MB para guardarse en PostgreSQL. Las fotos son opcionales y solo están disponibles para compras de materiales.
+Al añadir una foto a una compra de laboratorio, la app la convierte a JPEG con una resolución de hasta 1920 px, la guarda junto con el pedido y la muestra en su ficha. Toca la miniatura para abrirla; usa los controles de zoom o el gesto de pellizcar para ampliar las etiquetas. El archivo seleccionado puede ocupar hasta 20 MB; la imagen convertida debe quedar por debajo de 1,9 MB para guardarse en PostgreSQL. Las fotos son opcionales y solo están disponibles para compras de materiales.
 
 En cada pedido pendiente, usa **! Marcar como urgente** para mostrar la marca roja, destacar la ficha y situarla antes del resto de pendientes. La misma acción permite retirar la urgencia.
 
@@ -93,7 +93,7 @@ Requisitos: VPS europeo con Docker Engine y Compose plugin, un dominio con DNS a
    ```
 
 4. Abre `https://TU-DOMINIO`, inicia sesión con la cuenta administradora inicial, cambia su contraseña desde la interfaz y crea cuentas individuales para el equipo. No compartas la cuenta administradora; cada persona puede cambiar su propia contraseña y el cambio cierra las demás sesiones de esa cuenta. El administrador puede desactivar cuentas del equipo y cerrar sus sesiones.
-5. En Android, abre la URL en Chrome y usa **Instalar aplicación** / **Añadir a pantalla de inicio**. En otros navegadores se puede usar directamente la interfaz web.
+5. En Android, abre la URL en Chrome y toca **Instalar aplicación**. Si no aparece el cuadro de instalación, sigue las instrucciones del botón o abre el menú ⋮ de Chrome y selecciona **Instalar aplicación** / **Añadir a pantalla de inicio**. En otros navegadores se puede usar directamente la interfaz web.
 
 El puerto de PostgreSQL no se publica al exterior. Caddy obtiene y renueva TLS cuando el DNS es correcto y los puertos 80/443 son accesibles. Mantén `.env` privado y protege también el acceso SSH, el host y los volúmenes de Docker.
 
