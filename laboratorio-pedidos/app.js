@@ -12,6 +12,7 @@ const translations = {
     appDescription: 'Gestion des commandes d’Adent Laboratoire Dentaire.',
     localBadge: 'Compte connecté', languageLabel: 'Langue', backup: 'Sauvegarder',
     installApp: 'Installer l’application', installTitle: 'Installer Adent sur cet appareil',
+    appInstalled: 'Application déjà installée',
     installInstructions: 'Dans Chrome sur Android, ouvrez le menu ⋮ puis choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ». Si l’option n’apparaît pas, ouvrez cette page dans Chrome et réessayez.',
     closeInstall: 'Fermer les instructions',
     changePassword: 'Changer le mot de passe', changePasswordTitle: 'Changer le mot de passe',
@@ -49,7 +50,7 @@ const translations = {
     heroDescription: 'Enregistrez les commandes et suivez leur avancement depuis un seul endroit.',
     newOrder: 'Nouvelle commande', privacyTitle: 'Commandes partagées du laboratoire',
     privacyText: 'Les commandes sont stockées sur le serveur du laboratoire et partagées entre les comptes. Chaque personne doit utiliser son propre compte.',
-    pushLimit: 'Les notifications Android nécessitent l’activation par chaque responsable et la configuration serveur Web Push. Aucun nom de patient n’est inclus.',
+    pushLimit: 'Les notifications Android et leur bouton d’activation sont réservés aux comptes responsables et administrateurs. Aucun nom de patient n’est inclus.',
     enableNotifications: 'Activer les notifications', disableNotifications: 'Désactiver les notifications',
     pushNotConfigured: 'Notifications non configurées', pushUnsupported: 'Notifications indisponibles',
     pushPermissionDenied: 'Autorisez les notifications dans les réglages Android et du navigateur.',
@@ -115,6 +116,7 @@ const translations = {
     appDescription: 'Gestión de pedidos de Adent Laboratorio Dental.',
     localBadge: 'Sesión iniciada', languageLabel: 'Idioma', backup: 'Copia de seguridad',
     installApp: 'Instalar aplicación', installTitle: 'Instalar Adent en este dispositivo',
+    appInstalled: 'Aplicación ya instalada',
     installInstructions: 'En Chrome para Android, abre el menú ⋮ y elige «Instalar aplicación» o «Añadir a pantalla de inicio». Si no aparece la opción, abre esta página en Chrome e inténtalo de nuevo.',
     closeInstall: 'Cerrar instrucciones',
     changePassword: 'Cambiar contraseña', changePasswordTitle: 'Cambiar contraseña',
@@ -152,7 +154,7 @@ const translations = {
     heroDescription: 'Registra pedidos y consulta su estado en un solo lugar.',
     newOrder: 'Nuevo pedido', privacyTitle: 'Pedidos compartidos del laboratorio',
     privacyText: 'Los pedidos se guardan en el servidor del laboratorio y se comparten entre las cuentas. Cada persona debe usar su propia cuenta.',
-    pushLimit: 'Las notificaciones Android requieren activación por cada responsable y configurar Web Push en el servidor. No incluyen nombres de pacientes.',
+    pushLimit: 'Las notificaciones Android y su botón de activación están reservados para las cuentas de responsables y administradores. No incluyen nombres de pacientes.',
     enableNotifications: 'Activar notificaciones', disableNotifications: 'Desactivar notificaciones',
     pushNotConfigured: 'Notificaciones sin configurar', pushUnsupported: 'Notificaciones no disponibles',
     pushPermissionDenied: 'Permite las notificaciones en los ajustes de Android y del navegador.',
@@ -218,6 +220,7 @@ const translations = {
     appDescription: 'Order management for Adent Dental Laboratory.',
     localBadge: 'Signed in', languageLabel: 'Language', backup: 'Back up',
     installApp: 'Install app', installTitle: 'Install Adent on this device',
+    appInstalled: 'App already installed',
     installInstructions: 'In Chrome on Android, open the ⋮ menu and choose “Install app” or “Add to Home screen”. If the option is not shown, open this page in Chrome and try again.',
     closeInstall: 'Close instructions',
     changePassword: 'Change password', changePasswordTitle: 'Change password',
@@ -255,7 +258,7 @@ const translations = {
     heroDescription: 'Record orders and track their status in one place.',
     newOrder: 'New order', privacyTitle: 'Shared laboratory orders',
     privacyText: 'Orders are stored on the laboratory server and shared between accounts. Each person must use their own account.',
-    pushLimit: 'Android notifications require each manager to enable them and the server to be configured for Web Push. They never include patient names.',
+    pushLimit: 'Android notifications and their activation button are available only to manager and administrator accounts. They never include patient names.',
     enableNotifications: 'Enable notifications', disableNotifications: 'Disable notifications',
     pushNotConfigured: 'Notifications not configured', pushUnsupported: 'Notifications unavailable',
     pushPermissionDenied: 'Allow notifications in Android and browser settings.',
@@ -394,6 +397,7 @@ function applyTranslations() {
     element.setAttribute('aria-label', t(element.dataset.i18nAria));
   });
   $('#searchInput').placeholder = t('searchPlaceholder');
+  updateInstallButtons();
 }
 
 function formatDate(date) {
@@ -822,8 +826,10 @@ function isAppInstalled() {
 }
 
 function updateInstallButtons() {
+  const installed = isAppInstalled();
   $$('[data-install-app]').forEach(button => {
-    button.hidden = isAppInstalled();
+    button.disabled = installed;
+    button.textContent = t(installed ? 'appInstalled' : 'installApp');
   });
 }
 
@@ -1622,9 +1628,11 @@ window.addEventListener('keydown', event => {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(error => {
-      console.error('No se pudo registrar el modo sin conexión.', error);
-    });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(registration => registration.update())
+      .catch(error => {
+        console.error('No se pudo registrar o actualizar el modo sin conexión.', error);
+      });
   });
 }
 
